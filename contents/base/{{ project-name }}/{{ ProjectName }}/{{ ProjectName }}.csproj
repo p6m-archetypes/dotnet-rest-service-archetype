@@ -9,11 +9,15 @@
 
   <ItemGroup>
     <!-- Observability -->
+    <!-- OpenTelemetry stays on 1.20.x while the service targets net9.0: 1.21 dropped its net9.0
+         build, so net9.0 falls back to netstandard and loads System.Diagnostics.DiagnosticSource 11,
+         which replaces the runtime's own and crashes Kestrel at startup (YP6M-4815). Lift the pin
+         with the move to net10.0. -->
     <PackageReference Include="Serilog.AspNetCore" Version="8.*" />
     <PackageReference Include="Serilog.Formatting.Compact" Version="3.*" />
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.*" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.*" />
-    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.*" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.*" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.*" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.*" />
     <PackageReference Include="prometheus-net.AspNetCore" Version="8.*" />
 {% if persistence == 'PostgreSQL' %}
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.*" />
