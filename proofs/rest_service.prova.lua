@@ -90,3 +90,49 @@ prova.group(none.label .. ":image", { requires = { "docker" } }, function(g)
     t:expect(image, "built image"):never():is_nil()
   end)
 end)
+
+-- Every resource library, compiled (S8b). The persistence variants above boot in the standards SUT,
+-- but cache, messaging and object storage are never selected there, so nothing else proves that
+-- dotnet-resource-{redis,kafka,pulsar,s3,azure-blob} render code that compiles against the packages
+-- the csproj pulls in. Kafka and Pulsar both render Resources/Messaging.cs, so two renders cover all
+-- seven libraries: each selects every resource it can, and its production image build is the
+-- compile check. Distinct project names keep their render fixtures apart (the label names the dir).
+local FULL_RESOURCES = {
+  { project = "kafka-service",  persistence = "PostgreSQL", messaging = "Kafka",  access = "produce" },
+  { project = "pulsar-service", persistence = "MySQL",      messaging = "Pulsar", access = "consume" },
+}
+for _, v in ipairs(FULL_RESOURCES) do
+  local s = p6m.spec{
+    language = "dotnet", shape = "full", transport = "rest",
+    project = v.project, entity = "example", solution = "acme-platform",
+    persistence = v.persistence, cache = "Redis", messaging = v.messaging,
+    messaging_access = v.access, registry = "ghcr.io/acme",
+    answers = { object_storage = { "S3", "Azure Blob" } }, required = {},
+  }
+  local P = s.id.ProjectName
+  local project = p6m.render(s)
+
+  archetect.verify(project, {
+    name = s.label .. ":resources",
+    project_dir = s.project_dir,
+    expected_files = {
+      P .. "/Resources/Persistence.cs",
+      P .. "/Resources/Cache.cs",
+      P .. "/Resources/Messaging.cs",
+      P .. "/Resources/StorageS3.cs",
+      P .. "/Resources/StorageAzure.cs",
+    },
+  })
+
+  prova.group(s.label .. ":resources-image", { requires = { "docker" } }, function(g)
+    g:test("production image builds with " .. v.persistence .. ", Redis, " .. v.messaging
+      .. ", S3 and Azure Blob", function(t)
+      local root = t:use(project):dir(s.project_dir)
+      local image = docker.build{
+        context = root.path,
+        dockerfile = ".platform/docker/prd/Dockerfile",
+      }
+      t:expect(image, "built image"):never():is_nil()
+    end)
+  end)
+end
