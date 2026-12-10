@@ -122,6 +122,8 @@ for _, v in ipairs(FULL_RESOURCES) do
       P .. "/Resources/StorageS3.cs",
       P .. "/Resources/StorageAzure.cs",
     },
+    -- Only these renders write the cache, messaging and object-storage manifest sections.
+    yaml_globs = { ".platform/kubernetes/**/*.yaml" },
   })
 
   prova.group(s.label .. ":resources-image", { requires = { "docker" } }, function(g)
