@@ -1,5 +1,9 @@
 --- Render-verification suite for the Dotnet REST service archetype: each persistence variant lays
---- out correctly and is fully rendered, and the hollow (None) rendering stays hollow.
+--- out correctly and is fully rendered, the hollow (None) rendering stays hollow, and every resource
+--- library renders a project that builds and whose tests pass (the render proof).
+---
+--- Each test covers a claim in docs/design/rendering.md; `prova attest` holds every claim to a proof
+--- that ran, and `prova specs backfill` holds every proof here to a claim.
 ---
 --- Every rendering comes from `p6m.spec{}` + `p6m.render` — the shape harness — so the paths this
 --- file expects are BUILT from the same identity the archetype was answered with, never spelled by
@@ -10,6 +14,8 @@
 --- S10 CI parity. No host toolchain is invoked here (S8b).
 
 local p6m = require("p6m")
+
+local DOC = "docs/design/rendering.md#"
 
 local function spec_for(persistence)
   return p6m.spec{
@@ -61,6 +67,11 @@ for _, persistence in ipairs({ "PostgreSQL", "MySQL" }) do
     project_dir = s.project_dir,
     expected_files = expected,
     yaml_globs = { ".platform/kubernetes/**/*.yaml" },
+    covers = {
+      layout = DOC .. "persistence-layout",
+      fully_rendered = DOC .. "fully-rendered",
+      yaml = DOC .. "manifests-parse",
+    },
   }
 end
 
@@ -75,28 +86,34 @@ archetect.verify(none_project, {
   expected_files = none_paths.base,
   absent_files = none_paths.scaffold,
   yaml_globs = { ".platform/kubernetes/**/*.yaml" },
+  covers = {
+    layout = DOC .. "hollow-stays-hollow",
+    fully_rendered = DOC .. "fully-rendered",
+    yaml = DOC .. "manifests-parse",
+  },
 })
 
 -- Containerized compile proof for the hollow variant (S8b): the persistence variants compile
 -- inside the standards SUT image builds; None never boots there, so prove it compiles by building
 -- its production image — build success IS the compile check, no boot needed.
 prova.group(none.label .. ":image", { requires = { "docker" } }, function(g)
-  g:test("production image builds from a clean render", function(t)
+  g:test("production image builds from a clean render", { covers = DOC .. "hollow-image-builds" },
+    function(t)
     local root = t:use(none_project):dir(none.project_dir)
     local image = docker.build{
       context = root.path,
       dockerfile = ".platform/docker/prd/Dockerfile",
     }
     t:expect(image, "built image"):never():is_nil()
-  end)
+    end)
 end)
 
--- Every resource library, compiled (S8b). The persistence variants above boot in the standards SUT,
+-- The render proof: every resource library, compiled, built and tested (S8b, docker only). The persistence variants above boot in the standards SUT,
 -- but cache, messaging and object storage are never selected there, so nothing else proves that
 -- dotnet-resource-{redis,kafka,pulsar,s3,azure-blob} render code that compiles against the packages
 -- the csproj pulls in. Kafka and Pulsar both render Resources/Messaging.cs, so two renders cover all
--- seven libraries: each selects every resource it can, and its production image build is the
--- compile check. Distinct project names keep their render fixtures apart (the label names the dir).
+-- seven libraries: each selects every resource it can. Its production image build is the compile
+-- check, and the project's own CI command path (restore, build, test) runs its tests. Distinct project names keep their render fixtures apart (the label names the dir).
 local FULL_RESOURCES = {
   { project = "kafka-service",  persistence = "PostgreSQL", messaging = "Kafka",  access = "produce" },
   { project = "pulsar-service", persistence = "MySQL",      messaging = "Pulsar", access = "consume" },
@@ -124,17 +141,37 @@ for _, v in ipairs(FULL_RESOURCES) do
     },
     -- Only these renders write the cache, messaging and object-storage manifest sections.
     yaml_globs = { ".platform/kubernetes/**/*.yaml" },
+    covers = {
+      layout = DOC .. "every-resource-library-renders",
+      fully_rendered = DOC .. "fully-rendered",
+      yaml = DOC .. "manifests-parse",
+    },
   })
 
+  local with = v.persistence .. ", Redis, " .. v.messaging .. ", S3 and Azure Blob"
   prova.group(s.label .. ":resources-image", { requires = { "docker" } }, function(g)
-    g:test("production image builds with " .. v.persistence .. ", Redis, " .. v.messaging
-      .. ", S3 and Azure Blob", function(t)
+    g:test("production image builds with " .. with,
+      { covers = DOC .. "every-resource-library-builds" }, function(t)
       local root = t:use(project):dir(s.project_dir)
       local image = docker.build{
         context = root.path,
         dockerfile = ".platform/docker/prd/Dockerfile",
       }
       t:expect(image, "built image"):never():is_nil()
+    end)
+
+    -- The project's own CI command path (p6m.ci.stacks.dotnet: restore, build Release, test), on a
+    -- fresh clone in the toolchain image: each command is a RUN layer, so the build succeeding IS
+    -- the tests passing.
+    g:test("the project's CI commands, its tests included, succeed with " .. with,
+      { covers = DOC .. "every-resource-library-tests-pass" }, function(t)
+      local root = t:use(project):dir(s.project_dir).path
+      local dockerfile = ".prova-render-proof-ci.Dockerfile"
+      local f = assert(io.open(root .. "/" .. dockerfile, "w"))
+      f:write(p6m.ci.dockerfile(p6m.ci.stacks.dotnet))
+      f:close()
+      local image = docker.build{ context = root, dockerfile = dockerfile }
+      t:expect(image, "CI-parity image (each CI command is a RUN layer)"):never():is_nil()
     end)
   end)
 end
