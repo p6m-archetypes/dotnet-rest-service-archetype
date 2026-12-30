@@ -1,6 +1,12 @@
 [requires]
 prova = ">= 0.30"
 
+# The claims: what every render guarantees, as `<!-- claim: id -->` anchors in docs/design. Each
+# proof names the claim it covers; CI runs `prova attest` and `prova specs backfill` after the suite.
+[[specs.source]]
+type = "directory"
+path = "docs/design"
+
 # Prova acceptance tests: `prova` from the repo root runs the whole suite.
 [run]
 proofs = ["proofs"]
