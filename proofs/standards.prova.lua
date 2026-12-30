@@ -24,7 +24,7 @@ local VARIANTS = {
     persistence = "MySQL", db = mysql, placeholder = "?", q = "`" },
 }
 
-for _, v in ipairs(VARIANTS) do
+for i, v in ipairs(VARIANTS) do
   local spec = p6m.spec{
     language = "dotnet", shape = "full", transport = "rest",
     project = v.project, entity = v.entity, solution = "acme-platform",
@@ -56,6 +56,17 @@ for _, v in ipairs(VARIANTS) do
       end,
     })
     p6m.standards.runtime(g, sut)
+
+    -- The REST transport contract (prova-p6m-standards docs/design/transports/rest.md, YP6M-5208):
+    -- the one group every language's REST archetype runs. The whole contract once, on the first
+    -- variant; the API probes and the runtime contract again on the second, so both name shapes
+    -- and both backends are held to it.
+    if i == 1 then
+      p6m.rest.contract(g, { language = "dotnet", spec = spec, sut = sut, project = project, root = "." })
+    else
+      p6m.rest.api(g, sut)
+      p6m.rest.runtime(g, sut, project, spec)
+    end
   end)
 end
 
