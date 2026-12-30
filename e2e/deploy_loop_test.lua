@@ -3,8 +3,8 @@
 --- Deployment Healthy -> pods run the built digest -> pods stay Running - is the reusable `deploy`
 --- plugin (../prova-p6m-deploy-loop). This file only supplies this archetype's answers.
 ---
---- SEPARATE FROM THE ACCEPTANCE SUITE (proofs/): e2e/ is not in the default proofs, so a bare `prova`
---- never runs it. Run it on its own with `prova -p e2e` (or `prova e2e`). The flow `requires` the
+--- SEPARATE FROM THE ACCEPTANCE SUITE: the flow sits behind the `deploy-loop` switch, so a bare `prova`
+--- sees it and holds it back. Run it with `prova -p e2e`, which throws the switch. The flow `requires` the
 --- live-infra CLIs (archetect/gh/git/argocd), so it skips cleanly on a runner that lacks them.
 ---
 --- Operational knobs come from the environment (see the prova-p6m-deploy-loop README) via deploy.from_env; teardown
@@ -46,6 +46,10 @@ local cfg = deploy.resolve(deploy.from_env{
 local run = deploy.new_run(cfg, "deploy-loop")
 
 prova.flow("deploy-loop", {
+  -- Gated: every run sees this flow (e2e/ is in the default proofs) and holds it back, so attest
+  -- reports the live claim GATED; only the e2e profile throws the switch and runs it.
+  switch = "deploy-loop",
+  covers = "p6m:docs/design/transports/rest.md#rest-deploy-loop-live",
   requires = cfg.requires,   -- archetect/gh/git/argocd; missing => skip cleanly
   tags = { "e2e" },
   serial = true,             -- one loop at a time (shared ArgoCD + .platform repo)

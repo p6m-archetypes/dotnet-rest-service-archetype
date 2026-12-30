@@ -3,7 +3,9 @@ name: E2E Deploy Loop
 # The live deploy-loop e2e (e2e/deploy_loop_test.lua).
 # It renders THIS repo's current code, pushes a real GitHub repo, and drives the full GitOps loop
 # (Build -> release/digest -> .platform dispatch -> ArgoCD Synced/Healthy -> Deployment/Pods),
-# then always tears down. Kept OFF push/PR (that is the Acceptance workflow's job) - run it on demand.
+# then always tears down. Kept OFF push/PR (that is the Acceptance workflow's job): it runs on demand
+# and weekly on dotnet's night. The REST contract holds this shape (prova-p6m-standards
+# docs/design/transports/rest.md, rest-deploy-loop-*).
 
 on:
   workflow_dispatch:
@@ -12,6 +14,17 @@ on:
         description: "Skip teardown (leave the repo/app up for debugging)."
         type: boolean
         default: false
+  # Weekly, one night per language so scheduled loops never meet on the shared ArgoCD and .platform
+  # repo: dotnet takes Monday 06:00 UTC (the contract's weekday table).
+  schedule:
+    - cron: "0 6 * * 1"
+
+# One loop at a time. GitHub scopes the group to this repository; the per-language night keeps
+# scheduled loops in different repositories apart. Never cancel a running loop: it would skip its
+# teardown.
+concurrency:
+  group: e2e-deploy-loop
+  cancel-in-progress: false
 
 # Read-only token: checkout is its only user; pushes and deploys use E2E_GH_TOKEN.
 permissions:
@@ -78,3 +91,8 @@ jobs:
         with:
           profile: e2e
           args: "-U"
+
+      # The e2e profile throws the deploy-loop switch, so this run is the one that can attest the
+      # live claim every other run reports GATED.
+      - name: Attest the live deploy-loop claim
+        run: prova attest p6m:docs/design/transports/rest.md#rest-deploy-loop-live

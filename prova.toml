@@ -3,7 +3,9 @@ prova = ">= 0.30"
 
 # Prova acceptance tests: `prova` from the repo root runs the whole suite.
 [run]
-proofs = ["proofs"]
+# e2e/ is listed so every run SEES the live deploy-loop flow; its `deploy-loop` switch holds it back
+# unless the e2e profile throws it, so `prova attest` reports that claim GATED rather than missing.
+proofs = ["proofs", "e2e"]
 
 # CI runs the same suite; docker is the only capability a runner needs (S8b).
 [profiles.ci]
@@ -11,11 +13,12 @@ format = "json"
 # CI heeds the p6m-pin reminder, so a slip from the released v1 tag back to a branch fails CI.
 heed = ["p6m-pin"]
 
-# The live deploy loop (e2e/), kept out of the default proofs: `prova -p e2e`, or the E2E Deploy
-# Loop workflow on demand. It needs a real cluster, so the Acceptance suite never runs it.
+# The live deploy loop (e2e/): `prova -p e2e`, or the E2E Deploy Loop workflow. It needs a real
+# cluster, so only this profile throws its switch.
 [profiles.e2e]
 proofs = ["e2e"]
 jobs = 1
+switches = ["deploy-loop"]
 
 # The REST transport contract's claims live in the standards package (docs/design/transports/
 # rest.md); reading them from it is what lets `prova attest` here ask whether this archetype met
@@ -24,13 +27,6 @@ jobs = 1
 type = "package"
 package = "p6m"
 path = "docs/design"
-
-# The full-shape standards (S1, S10) the same package's groups already cover. Without this source
-# those covers read as dangling here.
-[[specs.source]]
-type = "package"
-package = "p6m"
-path = "docs/standards.md"
 
 # Infrastructure packages pinned to released tags; `p6m` is the org standards suite (released v1;
 # the ratchet: spec bumps move the v1 tag and the fleet answers).

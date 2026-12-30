@@ -26,3 +26,8 @@ jobs:
           # -U: floating @v1 plugin pins are tag-pins, which the git cache treats as immutable —
           # force-update so a moved v1 (a spec release) is picked up on warm caches.
           args: "-U"
+
+      # Every claim the suite reads must be proven. The live deploy loop is gated behind its switch
+      # and reports GATED here; --gated=warn keeps it visible without failing the build.
+      - name: Attest the claims
+        run: prova attest --gated=warn
