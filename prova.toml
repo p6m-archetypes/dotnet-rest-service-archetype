@@ -20,13 +20,14 @@ proofs = ["e2e"]
 jobs = 1
 switches = ["deploy-loop"]
 
-# The REST transport contract's claims live in the standards package (docs/design/transports/
-# rest.md); reading them from it is what lets `prova attest` here ask whether this archetype met
-# each one, addressed `p6m:docs/design/...`.
+# The REST transport contract's claims live in the standards package; reading them from it is
+# what lets `prova attest` here ask whether this archetype met each one, addressed
+# `p6m:docs/design/...`. Name this transport's own file: the package's docs/design also holds the
+# other transports' contracts (gRPC, #21), which a REST service doesn't answer for.
 [[specs.source]]
 type = "package"
 package = "p6m"
-path = "docs/design"
+path = "docs/design/transports/rest.md"
 
 # Infrastructure packages pinned to released tags; `p6m` is the org standards suite (released v1;
 # the ratchet: spec bumps move the v1 tag and the fleet answers).
